@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>WeWork Converter</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -92,7 +93,7 @@
 <div class="header">
   <div class="badge">WeWork</div>
   <h1>WeWork <span>Converter</span></h1>
-  <p>Reorders offices smallest → largest per building, removes merged cells, adds location dividers.</p>
+  <p>Reorders offices smallest → largest per building, removes merged cells and total rows, adds location dividers.</p>
 </div>
 
 <div class="card">
@@ -104,7 +105,7 @@
     <input type="file" id="fileInput" accept=".xlsx,.xls">
   </div>
   <div class="status" id="statusMsg" style="display:none;margin-bottom:12px;"></div>
-  <div id="statsGrid" style="display:none;display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#eee;border-radius:10px;overflow:hidden;margin-bottom:16px;"></div>
+  <div id="statsGrid" style="display:none;grid-template-columns:repeat(3,1fr);gap:1px;background:#eee;border-radius:10px;overflow:hidden;margin-bottom:16px;"></div>
   <button class="run" id="downloadBtn" style="display:none;" onclick="doDownload()">Download sorted report</button>
 </div>
 
@@ -112,6 +113,7 @@
   <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:#ccc;margin-bottom:12px;">What this does</div>
   <div class="rules-grid">
     <div class="rule"><div class="rule-dot">✓</div>Fills in Location Name on every row (removes merged cells)</div>
+    <div class="rule"><div class="rule-dot">✓</div>Removes any "Total" rows from the export</div>
     <div class="rule"><div class="rule-dot">✓</div>Sorts offices within each building from smallest to largest desk count</div>
     <div class="rule"><div class="rule-dot">✓</div>Preserves original building order from the source report</div>
     <div class="rule"><div class="rule-dot">✓</div>Adds a bold divider line between each location group</div>
@@ -121,19 +123,126 @@
 
 <script>
 const COL_ORDER=['Location Name','Office Number','Office Size (WU)','List Price (Local)','Available From','Square Footage'];
+const COL_WIDTHS=[28,14,16,18,16,14];
 const dropZone=document.getElementById('dropZone');
 const fileInput=document.getElementById('fileInput');
 const statusMsg=document.getElementById('statusMsg');
 const statsGrid=document.getElementById('statsGrid');
 const downloadBtn=document.getElementById('downloadBtn');
 let outputBlob=null,outputFilename='';
+
 dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag');});
 dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag'));
 dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)processFile(f);});
 fileInput.addEventListener('change',e=>{if(e.target.files[0])processFile(e.target.files[0]);});
+
 function setStatus(msg,type){statusMsg.style.display='block';statusMsg.className='status'+(type?' '+type:'');statusMsg.textContent=msg;}
-function processFile(file){setStatus('Reading file…','');statsGrid.style.display='none';downloadBtn.style.display='none';outputBlob=null;document.getElementById('fileName').textContent=file.name;const reader=new FileReader();reader.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];const raw=XLSX.utils.sheet_to_json(ws,{defval:null});if(!raw.length){setStatus('No data found in file.','error');return;}let lastMarket=null,lastLocation=null;const rows=raw.map(r=>{if(r['Market'])lastMarket=r['Market'];if(r['Location Name'])lastLocation=r['Location Name'];return{...r,'Market':lastMarket,'Location Name':lastLocation};});const locationOrder=[];const seen=new Set();rows.forEach(r=>{const loc=r['Location Name'];if(loc&&!seen.has(loc)){locationOrder.push(loc);seen.add(loc);}});const locIndex=Object.fromEntries(locationOrder.map((l,i)=>[l,i]));rows.sort((a,b)=>{const li=(locIndex[a['Location Name']]??999)-(locIndex[b['Location Name']]??999);if(li!==0)return li;return(Number(a['Office Size (WU)'])||0)-(Number(b['Office Size (WU)'])||0);});const outWb=XLSX.utils.book_new();const outData=[COL_ORDER,...rows.map(r=>COL_ORDER.map(c=>r[c]??''))];const outWs=XLSX.utils.aoa_to_sheet(outData);outWs['!cols']=[28,14,16,18,16,14].map(w=>({wch:w}));COL_ORDER.forEach((_,ci)=>{const addr=XLSX.utils.encode_cell({r:0,c:ci});if(!outWs[addr])return;outWs[addr].s={font:{bold:true},fill:{fgColor:{rgb:'F2F2F2'}}};});const medium={style:'medium',color:{rgb:'000000'}},thin={style:'thin',color:{rgb:'CCCCCC'}};for(let ri=1;ri<outData.length-1;ri++){const isBoundary=outData[ri][0]!==outData[ri+1][0];COL_ORDER.forEach((_,ci)=>{const addr=XLSX.utils.encode_cell({r:ri,c:ci});if(!outWs[addr])outWs[addr]={t:'z'};outWs[addr].s=outWs[addr].s||{};outWs[addr].s.border={bottom:isBoundary?medium:thin,top:thin,left:thin,right:thin};});}XLSX.utils.book_append_sheet(outWb,outWs,'Availability');const arrBuf=XLSX.write(outWb,{bookType:'xlsx',type:'array',cellStyles:true});outputBlob=new Blob([arrBuf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const markets=new Set(rows.map(r=>r['Market'])).size,locations=locationOrder.length,offices=rows.length;statsGrid.style.display='grid';statsGrid.innerHTML=[[markets,'Markets'],[locations,'Locations'],[offices,'Offices']].map(([n,l])=>'<div style="background:#fff;padding:14px;text-align:center"><div style="font-size:22px;font-weight:600;color:#e70f67">'+n+'</div><div style="font-size:11px;color:#bbb;text-transform:uppercase;letter-spacing:0.08em;margin-top:2px">'+l+'</div></div>').join('');outputFilename=file.name.replace(/\.xlsx?$/i,'')+'_sorted.xlsx';setStatus('Done — '+offices+' offices sorted across '+locations+' locations.','success');downloadBtn.style.display='block';}catch(err){setStatus('Error: '+err.message,'error');}};reader.readAsArrayBuffer(file);}
-function doDownload(){if(!outputBlob)return;const url=URL.createObjectURL(outputBlob);const a=document.createElement('a');a.href=url;a.download=outputFilename;a.click();URL.revokeObjectURL(url);}
+
+// A row is a "total" row if any cell contains the word "total"
+function isTotalRow(r){
+  return Object.values(r).some(v=>typeof v==='string'&&/\btotal\b/i.test(v));
+}
+
+function processFile(file){
+  setStatus('Reading file…','');
+  statsGrid.style.display='none';
+  downloadBtn.style.display='none';
+  outputBlob=null;
+  document.getElementById('fileName').textContent=file.name;
+  const reader=new FileReader();
+  reader.onload=async e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      let raw=XLSX.utils.sheet_to_json(ws,{defval:null});
+      if(!raw.length){setStatus('No data found in file.','error');return;}
+
+      // 1. Remove total rows BEFORE filling down merged cells
+      raw=raw.filter(r=>!isTotalRow(r));
+      if(!raw.length){setStatus('No data left after removing total rows.','error');return;}
+
+      // 2. Fill down Market + Location Name (removes merged cells)
+      let lastMarket=null,lastLocation=null;
+      const rows=raw.map(r=>{
+        if(r['Market'])lastMarket=r['Market'];
+        if(r['Location Name'])lastLocation=r['Location Name'];
+        return{...r,'Market':lastMarket,'Location Name':lastLocation};
+      });
+
+      // 3. Keep original building order
+      const locationOrder=[];
+      const seen=new Set();
+      rows.forEach(r=>{
+        const loc=r['Location Name'];
+        if(loc&&!seen.has(loc)){locationOrder.push(loc);seen.add(loc);}
+      });
+      const locIndex=Object.fromEntries(locationOrder.map((l,i)=>[l,i]));
+
+      // 4. Sort smallest -> largest within each building
+      rows.sort((a,b)=>{
+        const li=(locIndex[a['Location Name']]??999)-(locIndex[b['Location Name']]??999);
+        if(li!==0)return li;
+        return(Number(a['Office Size (WU)'])||0)-(Number(b['Office Size (WU)'])||0);
+      });
+
+      // 5. Build styled output with ExcelJS
+      const outWb=new ExcelJS.Workbook();
+      const outWs=outWb.addWorksheet('Availability');
+      outWs.columns=COL_ORDER.map((c,i)=>({header:c,key:c,width:COL_WIDTHS[i]}));
+
+      const thin={style:'thin',color:{argb:'FFCCCCCC'}};
+      const thick={style:'medium',color:{argb:'FF000000'}};
+
+      // Header row
+      const headerRow=outWs.getRow(1);
+      headerRow.font={bold:true};
+      headerRow.eachCell(cell=>{
+        cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}};
+        cell.border={top:thin,left:thin,right:thin,bottom:thick};
+      });
+      outWs.views=[{state:'frozen',ySplit:1}];
+
+      // Data rows
+      rows.forEach((r,i)=>{
+        const row=outWs.addRow(COL_ORDER.map(c=>r[c]??''));
+        const next=rows[i+1];
+        const isLastInLocation=!next||next['Location Name']!==r['Location Name'];
+        row.eachCell({includeEmpty:true},(cell,colNumber)=>{
+          if(colNumber>COL_ORDER.length)return;
+          cell.border={
+            top:thin,left:thin,right:thin,
+            bottom:isLastInLocation?thick:thin
+          };
+        });
+      });
+
+      const buf=await outWb.xlsx.writeBuffer();
+      outputBlob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+
+      const markets=new Set(rows.map(r=>r['Market'])).size,
+            locations=locationOrder.length,
+            offices=rows.length;
+      statsGrid.style.display='grid';
+      statsGrid.innerHTML=[[markets,'Markets'],[locations,'Locations'],[offices,'Offices']].map(([n,l])=>
+        '<div style="background:#fff;padding:14px;text-align:center"><div style="font-size:22px;font-weight:600;color:#e70f67">'+n+'</div><div style="font-size:11px;color:#bbb;text-transform:uppercase;letter-spacing:0.08em;margin-top:2px">'+l+'</div></div>'
+      ).join('');
+      outputFilename=file.name.replace(/\.xlsx?$/i,'')+'_sorted.xlsx';
+      setStatus('Done — '+offices+' offices sorted across '+locations+' locations.','success');
+      downloadBtn.style.display='block';
+    }catch(err){
+      setStatus('Error: '+err.message,'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function doDownload(){
+  if(!outputBlob)return;
+  const url=URL.createObjectURL(outputBlob);
+  const a=document.createElement('a');
+  a.href=url;a.download=outputFilename;a.click();
+  URL.revokeObjectURL(url);
+}
 </script>
 </body>
 </html>
