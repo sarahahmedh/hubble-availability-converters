@@ -110,7 +110,7 @@
   <details>
     <summary>Applied rules</summary>
     <div class="rules-grid">
-      <div class="rule"><div class="rule-dot">✓</div>One CSV per building, zipped — upload-ready</div>
+      <div class="rule"><div class="rule-dot">✓</div>One CSV per building, zipped — upload-ready. File named after the Listing Name without the "Fora - " prefix (Building Name if blank)</div>
       <div class="rule"><div class="rule-dot">✓</div>Office/Unit Number ← Office No.</div>
       <div class="rule"><div class="rule-dot">✓</div>Floor ← extracted from Office No. prefix (e.g. 3.01 → 3, GF → Ground, LG → Lower Ground, B → Basement)</div>
       <div class="rule"><div class="rule-dot">✓</div>Price per month ← Monthly Price (£ stripped, commas removed, rounded up)</div>
@@ -127,6 +127,74 @@
 const TODAY = new Date(); TODAY.setHours(0,0,0,0);
 const OUTPUT_HEADERS = ["Office/Unit Number","Floor","Square footage","Price per month","Desk capacity","Available from","Min term (months)","Max term (months)","What's included","What's not included","Number of additional rooms"];
 let workbook = null;
+
+// ── Building Name -> Listing Name lookup (used when the file has no Listing Name column) ──
+function normKey(x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+const LISTING_BY_BUILDING = {};
+[
+  ["Fora - 180 Borough High Street", "180 Borough High Street"],
+  ["Fora - 20 Grosvenor Street", "20 Grosvenor St."],
+  ["Fora - 20 Grosvenor Street", "Grosvenor St."],
+  ["Fora - 201 Borough High Street", "201 Borough High Street"],
+  ["Fora - 210 Euston Road", "210 Euston Road"],
+  ["Fora - 241 Southwark Bridge Road", "241 Southwark Bridge Road"],
+  ["Fora - 60 London Wall", "60 London Wall"],
+  ["Fora - Albert House", "Albert House"],
+  ["Fora - Black & White", "Black & White"],
+  ["Fora - Bloomsbury Building", "The Bloomsbury Building"],
+  ["Fora - Borough Yards The Soap Building", "Borough Yards"],
+  ["Fora - Brick Lane - Princelet Street", "Princelet Street"],
+  ["Fora - Brock House", "Brock House"],
+  ["Fora - Cambridge - Station Road", "20 Station Road"],
+  ["Fora - Canary Wharf - One Canada Square", "One Canada Square"],
+  ["Fora - Clerkenwell - Dallington Street", "Dallington Street"],
+  ["Fora - Covent Garden - Orion House", "Orion House"],
+  ["Fora - Douglas House", "Douglas House"],
+  ["Fora - East Side", "East Side"],
+  ["Fora - Fitzrovia - 42 Berners Street", "42 Berners Street"],
+  ["Fora - Fitzrovia - Eastcastle Street", "Eastcastle Street"],
+  ["Fora - Green Park House", "Green Park House"],
+  ["Fora - Greville Street", "24 Greville Street"],
+  ["Fora - Gridiron Building", "Gridiron Building"],
+  ["Fora - Henry Wood House", "Henry Wood House"],
+  ["Fora - Holborn - Chancery House", "Chancery House"],
+  ["Fora - Holborn - Summit House", "Summit House"],
+  ["Fora - Kirby Street", "Kirby Street"],
+  ["Fora - Leeds - Aire Street", "No. 1 Aire Street"],
+  ["Fora - Liberty House", "Liberty House"],
+  ["Fora - Liverpool Street Station", "50 Liverpool Street"],
+  ["Fora - Lloyds Avenue", "Lloyds Avenue"],
+  ["Fora - Lyric Square - Hammersmith", "One Lyric Square"],
+  ["Fora - Marylebone - Melcombe Place", "Melcombe Place"],
+  ["Fora - Old Street - Central Street", "Central Street"],
+  ["Fora - Oxford St - Parcels Building", "Parcels Building"],
+  ["Fora - Paddington 19 Eastbourne Terrace", "19 Eastbourne Terrace"],
+  ["Fora - Paddington 20 Eastbourne Terrace", "20 Eastbourne Terrace"],
+  ["Fora - Reading", "Thames Tower"],
+  ["Fora - Rivington Street", "81 Rivington Street"],
+  ["Fora - Shoreditch - Great Eastern Street", "Great Eastern Street"],
+  ["Fora - Shoreditch - Montacute Yards", "Montacute Yards"],
+  ["Fora - Soho - Broadwick Street", "Broadwick Street"],
+  ["Fora - Spitalfields - Folgate Street", "Folgate Street"],
+  ["Fora - Stephen Street", "2 Stephen Street"],
+  ["Fora - Stratford Place", "7 Stratford Place"],
+  ["Fora - The Jellicoe", "The Jellicoe"],
+  ["Fora - The Shard", "2425 The Shard"],
+  ["Fora - The Smiths Building", "The Smiths Building"],
+  ["Fora - The Stanley Building", "The Stanley Building"],
+  ["Fora - Thomas House - Eccleston Square", "Thomas House"],
+  ["Fora - Tintagel House", "Tintagel House"],
+  ["Fora - United House", "United House"],
+  ["Fora - Victoria - Greencoat Place", "Greencoat Place"],
+  ["Fora - Victoria Station - Belle House", "Belle House"],
+  ["Fora - Wardour Street", "Wardour Street"],
+  ["Fora - Warnford Court", "Warnford Court"],
+  ["Fora - Waterloo - Scott House", "Scott House"],
+  ["Fora - White Collar Factory", "White Collar Factory"],
+  ["Fora - Whitechapel", "133 Whitechapel High Street"],
+  ["Fora - Wimpole Street", "91 Wimpole Street"],
+  ["Fora - York House", "York House"]
+].forEach(([l, b]) => { LISTING_BY_BUILDING[normKey(b)] = l; });
 
 // ── File loading ──────────────────────────────────────────────────────────────
 document.getElementById('fileInput').addEventListener('change', e => {
@@ -280,7 +348,8 @@ async function convert() {
     if (raw.length === 0) throw new Error('No data rows found in the file.');
     const COL = {
       building: findCol(headers, ['Building Name', 'Building']),
-      officeNo:  findCol(headers, ['Office No.', 'Office No', 'OfficeNo', 'Office Number', 'Office/Unit Number']),
+      listing:   findCol(headers, ['Listing Name', 'Listing']),
+      officeNo: findCol(headers, ['Office No.', 'Office No', 'OfficeNo', 'Office Number', 'Office/Unit Number']),
       contract:  findCol(headers, ['Contract', 'Status']),
       price:     findCol(headers, ['Monthly Price', 'Price per month', 'Monthly Price (£)']),
       date:      findCol(headers, ['Date', 'Available from', 'Available From', 'Available']),
@@ -293,6 +362,7 @@ async function convert() {
     if (!COL.price)    throw new Error('No "Monthly Price" column found.');
 
     const buildings = {};
+    const listingNames = {};
     let skippedUnderOffer = 0;
     let skippedMissingFields = 0;
 
@@ -303,6 +373,9 @@ async function convert() {
 
       const b = String(row[COL.building] ?? '').trim();
       if (!b) continue;
+      const listingName = COL.listing ? String(row[COL.listing] ?? '').trim() : '';
+      const mapped = listingName || LISTING_BY_BUILDING[normKey(b)] || '';
+      if (mapped && !listingNames[b]) listingNames[b] = mapped;
 
       // Skip: missing price or desk capacity
       const rawPrice = COL.price ? row[COL.price] : '';
@@ -334,10 +407,16 @@ async function convert() {
     }
     const names = Object.keys(buildings);
     if (!names.length) throw new Error('No building data found after filtering. Check the file format.');
+    const unmatched = names.filter(n => !listingNames[n]);
     const zip = new JSZip();
+    const usedNames = new Set();
     names.forEach(n => {
       const csvRows = [OUTPUT_HEADERS, ...buildings[n].map(r => OUTPUT_HEADERS.map(h => r[h] ?? ''))];
-      zip.file(n.replace(/[:\/\?*\[\]<>|]/g, '').trim().substring(0, 80) + '.csv', toCSV(csvRows));
+      const base = (listingNames[n] || n).replace(/^Fora\s*-\s*/i, '').replace(/[:\/\\?*\[\]<>|"]/g, '').trim().substring(0, 120) || 'Unnamed';
+      let fname = base, i = 2;
+      while (usedNames.has(fname.toLowerCase())) fname = base + ' (' + (i++) + ')';
+      usedNames.add(fname.toLowerCase());
+      zip.file(fname + '.csv', toCSV(csvRows));
     });
     const d = TODAY;
     const date = String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear();
@@ -351,6 +430,7 @@ async function convert() {
     let msg = '✓ Done — ' + names.length + ' CSV' + (names.length !== 1 ? 's' : '') + ' downloaded.';
     if (skippedUnderOffer > 0) msg += ' ' + skippedUnderOffer + ' under offer skipped.';
     if (skippedMissingFields > 0) msg += ' ' + skippedMissingFields + ' skipped (missing price or desk capacity).';
+    if (unmatched.length) msg += ' No listing name found for: ' + unmatched.join(', ') + ' (used building name).';
     setStatus('success', msg);
   } catch(err) {
     setStatus('error', 'Error: ' + err.message);
