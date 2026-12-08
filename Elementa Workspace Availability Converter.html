@@ -183,7 +183,7 @@
     <summary>Applied Mapping Rules</summary>
     <div class="rules-grid">
       <div class="rule"><div class="rule-dot">✓</div>One CSV per Building, zipped for download</div>
-      <div class="rule"><div class="rule-dot">✓</div><span><b>File name</b> ← listing name without "Elementa Workspace - " (e.g. 40 Gracechurch Street → Gracechurch Street)</span></div>
+      <div class="rule"><div class="rule-dot">✓</div><span><b>File name</b> ← full listing name (e.g. 40 Gracechurch Street → Elementa Workspace - Gracechurch Street)</span></div>
       <div class="rule"><div class="rule-dot">✓</div><span><b>Office/Unit Number</b> ← <code>Space Name</code></span></div>
       <div class="rule"><div class="rule-dot">✓</div><span><b>Square footage</b> ← <code>Size (sq.ft.)</code>, rounded <em>down</em> to nearest whole number</span></div>
       <div class="rule"><div class="rule-dot">✓</div><span><b>Desk capacity</b> ← <code>Desks To</code></span></div>
@@ -222,38 +222,38 @@ const OUTPUT_HEADERS = [
 
 // ── Output file names ────────────────────────────────────────────────────
 // Building name in the export → CSV file name.
-// To add a new building, add a line: "Building name": "File name",
+// To add a new building, add a line: "Building name": "Listing name",
 const FILE_NAMES = {
-  "110 Bishopsgate":          "110 Bishopsgate",
-  "117 Piccadilly":           "117 Piccadilly",
-  "120 Regent Street":        "120 Regent Street",
-  "125 Old Broad Street":     "125 Old Broad Street",
-  "1 Great St Helen's":       "1 Great St Helen's",
-  "75 Grosvenor Street":      "75 Grosvenor Street",
-  "30 Dukes Place":           "Aldgate",
-  "15 Alfred Place":          "Alfred Place",
-  "3 Brindleyplace":          "Birmingham Brindleyplace",
-  "One Temple Quay":          "Bristol City Centre",
-  "78 Cannon Street":         "Cannon Place",
-  "33 Cavendish Square":      "Cavendish Square",
-  "81 Chancery Lane":         "Chancery Lane",
-  "1 Giltspur Street":        "Farringdon - Giltspur Street",
-  "40 Gracechurch Street":    "Gracechurch Street",
-  "The Lighthouse":           "King's Cross",
-  "75 King William Street":   "King William Street",
-  "14 New Street":            "Liverpool Street",
-  "6 Bevis Marks":            "London City - Bevis Marks",
-  "Chancery Place":           "Manchester City Centre",
-  "3 Hardman Square":         "Manchester Spinningfields",
-  "4 Devonshire Street":      "Marylebone",
-  "49 Grosvenor Street":      "Mayfair - 49 Grosvenor Street",
-  "Luminous House":           "Milton Keynes Central",
-  "120 New Cavendish Street": "New Cavendish Street",
-  "3 Orchard Place":          "Orchard Place",
-  "111 Park Street":          "Park Street",
-  "2 Portman Street":         "Portman Street",
-  "450 Brook Drive":          "Reading Green Park",
-  "Wogan House":              "Wogan House",
+  "110 Bishopsgate":          "Elementa Workspace - 110 Bishopsgate",
+  "117 Piccadilly":           "Elementa Workspace - 117 Piccadilly",
+  "120 Regent Street":        "Elementa Workspace - 120 Regent Street",
+  "125 Old Broad Street":     "Elementa Workspace - 125 Old Broad Street",
+  "1 Great St Helen's":       "Elementa Workspace - 1 Great St Helen's",
+  "75 Grosvenor Street":      "Elementa Workspace - 75 Grosvenor Street",
+  "30 Dukes Place":           "Elementa Workspace - Aldgate",
+  "15 Alfred Place":          "Elementa Workspace - Alfred Place",
+  "3 Brindleyplace":          "Elementa Workspace - Birmingham Brindleyplace",
+  "One Temple Quay":          "Elementa Workspace - Bristol City Centre",
+  "78 Cannon Street":         "Elementa Workspace - Cannon Place",
+  "33 Cavendish Square":      "Elementa Workspace - Cavendish Square",
+  "81 Chancery Lane":         "Elementa Workspace - Chancery Lane",
+  "1 Giltspur Street":        "Elementa Workspace - Farringdon - Giltspur Street",
+  "40 Gracechurch Street":    "Elementa Workspace - Gracechurch Street",
+  "The Lighthouse":           "Elementa Workspace - King's Cross",
+  "75 King William Street":   "Elementa Workspace - King William Street",
+  "14 New Street":            "Elementa Workspace - Liverpool Street",
+  "6 Bevis Marks":            "Elementa Workspace - London City - Bevis Marks",
+  "Chancery Place":           "Elementa Workspace - Manchester City Centre",
+  "3 Hardman Square":         "Elementa Workspace - Manchester Spinningfields",
+  "4 Devonshire Street":      "Elementa Workspace - Marylebone",
+  "49 Grosvenor Street":      "Elementa Workspace - Mayfair - 49 Grosvenor Street",
+  "Luminous House":           "Elementa Workspace - Milton Keynes Central",
+  "120 New Cavendish Street": "Elementa Workspace - New Cavendish Street",
+  "3 Orchard Place":          "Elementa Workspace - Orchard Place",
+  "111 Park Street":          "Elementa Workspace - Park Street",
+  "2 Portman Street":         "Elementa Workspace - Portman Street",
+  "450 Brook Drive":          "Elementa Workspace - Reading Green Park",
+  "Wogan House":              "Elementa Workspace - Wogan House",
 };
 
 // Ignores differences in capitals, spacing and apostrophe style
