@@ -87,8 +87,8 @@
 </head>
 <body>
 <div class="top-nav">
-  <a class="wordmark" href="index.html"><div class="wordmark-dot"></div>Hubble Tools</a>
-  <a class="back-link" href="index.html">← Back to all tools</a>
+  <a class="wordmark" href="[index.html](https://sarahahmedh.github.io/hubble-availability-converters/index.html)"><div class="wordmark-dot"></div>Hubble Tools</a>
+  <a class="back-link" href="[index.html](https://sarahahmedh.github.io/hubble-availability-converters/index.html)">← Back to all tools</a>
 </div>
 <div class="header">
   <div class="badge">Workspace</div>
@@ -109,7 +109,7 @@
   <details open>
     <summary>Applied rules</summary>
     <div class="rules-grid">
-      <div class="rule"><div class="rule-dot">✓</div>One CSV per building, zipped</div>
+      <div class="rule"><div class="rule-dot">✓</div>One CSV per building, zipped — named <code>Workspace - [Hubble Building]</code></div>
       <div class="rule"><div class="rule-dot">✓</div>Office/Unit Number ← Unit Ref / Reference</div>
       <div class="rule"><div class="rule-dot">✓</div>Floor: numeric only (1st→1, G→Ground, LG→Lower Ground, B→Basement)</div>
       <div class="rule"><div class="rule-dot">✓</div>Price per month ← List Price (£) only — rows without a number are skipped</div>
@@ -200,6 +200,70 @@ function parseIncludes(includesText) {
     included:    incMatch  ? toItems(incMatch[1])  : '',
     notIncluded: notMatch  ? toItems(notMatch[1])  : ''
   };
+}
+
+// ── Sheet code / name → Hubble building name ────────────────────────────────
+const BUILDING_MAP = [
+  ["GI","60 Gray’s Inn Road","60 Grays Inn Road"],
+  ["BM","Barley Mow Centre","Barley Mow Centre"],
+  ["BI","Bracknell","Building 329"],
+  ["BK","Brickfields","Brickfields"],
+  ["BS","Busworks","Busworks"],
+  ["CN","Canalot Studios","Canalot Studios"],
+  ["ET","Cargo Works","Cargo Works"],
+  ["CE","Centro Buildings","The Centro Buildings"],
+  ["SB","China Works","China Works"],
+  ["CS","Clerkenwell Workshops","Clerkenwell Workshops"],
+  ["NH","E1 Studios","E1 Studios"],
+  ["WH","East London Works","East London Works"],
+  ["EX","Exmouth House","Exmouth House"],
+  ["FS","Fleet Street","Fleet Street"],
+  ["FR","The Frames","The Frames"],
+  ["FT","Fuel Tank","Fuel Tank"],
+  ["GU","Grand Union Studios","Grand Union Studios"],
+  ["IR","Ink Rooms","Ink Rooms"],
+  ["KP","Kennington Park","Kennington Park"],
+  ["LY","Leroy House","Leroy House"],
+  ["LK","Lock Studios","Lock Studios"],
+  ["MS","Mare Street","Mare Street Studios"],
+  ["GG","Metal Box Factory","Metal Box Factory"],
+  ["MI","Mirror Works","Mirror Works"],
+  ["PL","Pall Mall Deposit","Pall Mall Deposit"],
+  ["PE","Parkhall Business Centre","Parkhall Business Centre"],
+  ["PB","Pill Box","Pill Box"],
+  ["FC","Salisbury House","Salisbury House"],
+  ["SW","Screenworks","ScreenWorks"],
+  ["TB","The Biscuit Factory","The Biscuit Factory Business Complex"],
+  ["WB","The Chocolate Factory","The Chocolate Factory"],
+  ["LM","The Leather Market","The Leather Market"],
+  ["PC","The Light Box","The Light Box"],
+  ["LU","The Light Bulb","The Light Bulb"],
+  ["LI","The Print Rooms","The Print Rooms"],
+  ["SH","The Shepherds Building","The Shepherds Building"],
+  ["RH","The Record Hall","The Record Hall"],
+  ["WS","Vox Studios","Vox Studios"],
+  ["WE","Westbourne Studios","Westbourne Studios"],
+  ["PT","Aldgate - Portsoken House","Portsoken House"],
+  ["SN","Wimbledon - Swan Court","Swan Court"],
+  ["CO","Croydon - Corinthian House","Corinthian House"],
+  ["WR","Wenlock Studios","Wenlock Studios"]
+];
+const normB = s => String(s).toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const BY_CODE = {}, BY_NAME = {};
+BUILDING_MAP.forEach(([code, hubble, sheet]) => {
+  BY_CODE[code.toLowerCase()] = hubble;
+  BY_NAME[normB(sheet)] = hubble;
+  BY_NAME[normB(hubble)] = hubble;
+  BY_NAME[normB(code + ' - ' + sheet)] = hubble;
+});
+function hubbleName(raw) {
+  const s = String(raw).trim();
+  const m = s.match(/^([A-Za-z]{2})\s*-\s*(.+)$/);
+  if (m && BY_CODE[m[1].toLowerCase()] && BY_NAME[normB(m[2])] === BY_CODE[m[1].toLowerCase()]) return BY_CODE[m[1].toLowerCase()];
+  if (BY_NAME[normB(s)]) return BY_NAME[normB(s)];
+  if (m && BY_NAME[normB(m[2])]) return BY_NAME[normB(m[2])];
+  if (m && BY_CODE[m[1].toLowerCase()]) return BY_CODE[m[1].toLowerCase()];
+  return s; // unknown building: keep original name
 }
 
 function toCSV(rows) {
@@ -336,7 +400,7 @@ async function convert() {
     const zip = new JSZip();
     names.forEach(n => {
       const csvRows = [OUTPUT_HEADERS, ...buildings[n].map(r => OUTPUT_HEADERS.map(h => r[h] ?? ''))];
-      zip.file(n.replace(/[:/\\?*\[\]<>|]/g, '').trim() + '.csv', toCSV(csvRows));
+      zip.file('Workspace - ' + hubbleName(n).replace(/[:/\\?*\[\]<>|]/g, '').trim() + '.csv', toCSV(csvRows));
     });
 
     const d = TODAY;
